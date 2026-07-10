@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Medicine Dispenser — Compartment Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #F5F7F5;
+    --surface: #FFFFFF;
+    --surface-sunken: #EFF2EF;
+    --ink: #12233B;
+    --ink-soft: #55677D;
+    --ink-faint: #92A0AC;
+    --accent: #0E7C7B;
+    --accent-deep: #0A5E5D;
+    --accent-soft: #DEF0EE;
+    --amber: #B3791D;
+    --amber-soft: #FBF0DD;
+    --danger: #B23A3A;
+    --danger-soft: #FAE7E7;
+    --border: #DFE4E0;
+    --border-strong: #C7CFC9;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(18,35,59,0.04), 0 8px 24px -12px rgba(18,35,59,0.10);
+    --font-display: 'Space Grotesk', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-body: 'Inter', sans-serif;
+  }
+
+  *{ box-sizing: border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background: var(--bg);
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(18,35,59,0.035) 1px, transparent 0);
+    background-size: 22px 22px;
+    color: var(--ink);
+    font-family: var(--font-body);
+    min-height: 100vh;
+    padding: 32px 20px 100px;
+  }
+
+  .wrap{ max-width: 920px; margin: 0 auto; }
+
+  /* ---------- Header ---------- */
+  .device-frame{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+    padding: 22px 24px;
+    margin-bottom: 22px;
+  }
+
+  .header-top{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .brand{
+    display:flex;
+    align-items:center;
+    gap: 14px;
+  }
+
+  .brand-icon{
+    width: 46px; height: 46px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    color: var(--accent-deep);
+    display:flex; align-items:center; justify-content:center;
+    font-size: 22px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .brand h1{
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .brand p{
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+
+  .status-pill{
+    display:flex;
+    align-items:center;
+    gap: 8px;
+    padding: 7px 12px 7px 10px;
+    border-radius: 999px;
+    background: var(--surface-sunken);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .status-dot{
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--ink-faint);
+    transition: background 0.3s ease, box-shadow 0.3s ease;
+  }
+  .status-pill[data-state="connecting"] .status-dot{
+    background: var(--amber);
+    box-shadow: 0 0 0 0 rgba(179,121,29,0.5);
+    animation: pulse-amber 1.2s infinite;
+  }
+  .status-pill[data-state="connected"] .status-dot{
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .status-pill[data-state="connected"]{ color: var(--accent-deep); }
+
+  @keyframes pulse-amber{
+    0%{ box-shadow: 0 0 0 0 rgba(179,121,29,0.45); }
+    70%{ box-shadow: 0 0 0 6px rgba(179,121,29,0); }
+    100%{ box-shadow: 0 0 0 0 rgba(179,121,29,0); }
+  }
+
+  /* ---------- LCD readout (signature element) ---------- */
+  .readout{
+    margin-top: 20px;
+    background: linear-gradient(180deg, #0F2A2A, #0A1F1F);
+    border-radius: 12px;
+    padding: 20px 24px;
+    display:flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+  .readout::before{
+    content:"";
+    position:absolute; inset:0;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,0.025) 0px,
+      rgba(255,255,255,0.025) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events:none;
+  }
+  .readout-clock{
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 38px;
+    color: #7CE8CB;
+    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 14px rgba(124,232,203,0.45);
+  }
+  .readout-date{
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: #4E9C8A;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ---------- Compartments ---------- */
+  .grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+  }
+
+  .card{
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px 18px 16px;
+    display:flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .card-head{
+    display:flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .card-label{
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-deep);
+    background: var(--accent-soft);
+    padding: 3px 8px;
+    border-radius: 6px;
+    letter-spacing: 0.04em;
+  }
+
+  .card-name{
+    font-family: var(--font-display);
+    font-size: 16.5px;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .times-list{
+    display:flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 34px;
+  }
+
+  .time-chip{
+    display:flex;
+    align-items:center;
+    gap: 7px;
+    background: var(--surface-sunken);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 6px 6px 6px 10px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .time-chip button{
+    all: unset;
+    cursor: pointer;
+    width: 18px; height: 18px;
+    display:flex; align-items:center; justify-content:center;
+    border-radius: 50%;
+    color: var(--ink-faint);
+    font-size: 13px;
+    line-height: 1;
+  }
+  .time-chip button:hover{
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  .empty-note{
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    padding: 7px 2px;
+  }
+
+  .add-time-row{
+    display:flex;
+    gap: 8px;
+    align-items:center;
+  }
+
+  input[type="time"]{
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 7px 9px;
+    background: var(--surface);
+    color: var(--ink);
+    flex: 1;
+    min-width: 0;
+  }
+  input[type="time"]:focus-visible{
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .btn{
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 13.5px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+  }
+  .btn:hover{ background: var(--surface-sunken); }
+  .btn:active{ transform: scale(0.97); }
+  .btn:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .btn-add{ color: var(--accent-deep); border-color: var(--accent); background: var(--accent-soft); }
+  .btn-add:hover{ background: #CDE9E5; }
+
+  .btn-dispense{
+    width: 100%;
+    background: var(--ink);
+    color: #F5F7F5;
+    border-color: var(--ink);
+    padding: 10px 12px;
+    font-size: 14px;
+    letter-spacing: 0.01em;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-dispense:hover{ background: var(--accent-deep); border-color: var(--accent-deep); }
+  .btn-dispense[data-busy="true"]{ pointer-events: none; opacity: 0.85; }
+
+  /* ---------- Footer / save bar ---------- */
+  .save-bar{
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    display:flex;
+    justify-content:center;
+    padding: 16px 20px;
+    background: linear-gradient(180deg, rgba(245,247,245,0) 0%, var(--bg) 40%);
+    pointer-events: none;
+  }
+  .save-bar-inner{
+    pointer-events: auto;
+    max-width: 920px;
+    width: 100%;
+    display:flex;
+    align-items:center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    border-radius: 12px;
+    padding: 12px 16px;
+  }
+  .save-status{
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+  .save-status strong{ color: var(--ink); }
+
+  .btn-save{
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent-deep);
+    padding: 10px 18px;
+    font-size: 14px;
+  }
+  .btn-save:hover{ background: var(--accent-deep); }
+
+  /* ---------- Toast ---------- */
+  .toast{
+    position: fixed;
+    top: 22px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-12px);
+    background: var(--ink);
+    color: #fff;
+    font-size: 13.5px;
+    font-weight: 500;
+    padding: 10px 16px;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(18,35,59,0.25);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    z-index: 20;
+    display:flex;
+    align-items:center;
+    gap: 8px;
+  }
+  .toast.show{
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .toast .dot{ width:7px; height:7px; border-radius:50%; background: #7CE8CB; flex-shrink:0; }
+
+  @media (max-width: 460px){
+    .readout{ flex-direction: column; align-items: flex-start; }
+    .readout-clock{ font-size: 30px; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="device-frame">
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-icon">℞</div>
+        <div>
+          <h1>Medicine Dispenser</h1>
+          <p>Automated compartment control</p>
+        </div>
+      </div>
+      <div class="status-pill" id="statusPill" data-state="connecting">
+        <span class="status-dot"></span>
+        <span id="statusText">Connecting</span>
+      </div>
+    </div>
+
+    <div class="readout">
+      <div class="readout-clock" id="clock">--:--:--</div>
+      <div class="readout-date" id="dateDisplay">-- --- ----</div>
+    </div>
+  </div>
+
+  <div class="grid" id="compartmentGrid"></div>
+</div>
+
+<div class="save-bar">
+  <div class="save-bar-inner">
+    <span class="save-status" id="saveStatus">Schedule not yet saved</span>
+    <button class="btn btn-save" id="saveBtn">Save schedule</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span class="dot"></span><span id="toastText"></span></div>
+
+<script>
+(function(){
+  // ---------------- Data ----------------
+  const compartments = [
+    { id: 1, label: "01", name: "Compartment 1", times: [] },
+    { id: 2, label: "02", name: "Compartment 2", times: [] },
+    { id: 3, label: "03", name: "Compartment 3", times: [] }
+  ];
+  let dirty = false;
+
+  // ---------------- Clock ----------------
+  const clockEl = document.getElementById('clock');
+  const dateEl = document.getElementById('dateDisplay');
+  const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+  function pad(n){ return n.toString().padStart(2,'0'); }
+
+  function tick(){
+    const now = new Date();
+    clockEl.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    dateEl.textContent = `${pad(now.getDate())} ${months[now.getMonth()]} ${now.getFullYear()}`;
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // ---------------- Connection status ----------------
+  const statusPill = document.getElementById('statusPill');
+  const statusText = document.getElementById('statusText');
+  setTimeout(() => {
+    statusPill.setAttribute('data-state', 'connected');
+    statusText.textContent = 'Connected';
+  }, 1400);
+
+  // ---------------- Toast ----------------
+  const toast = document.getElementById('toast');
+  const toastText = document.getElementById('toastText');
+  let toastTimer = null;
+  function showToast(msg){
+    toastText.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+
+  // ---------------- Save bar ----------------
+  const saveStatus = document.getElementById('saveStatus');
+  const saveBtn = document.getElementById('saveBtn');
+  function markDirty(){
+    dirty = true;
+    saveStatus.innerHTML = `<strong>Unsaved changes</strong> — schedule not yet saved`;
+  }
+  saveBtn.addEventListener('click', () => {
+    dirty = false;
+    const now = new Date();
+    saveStatus.innerHTML = `Schedule saved at <strong>${pad(now.getHours())}:${pad(now.getMinutes())}</strong>`;
+    showToast('Schedule saved');
+  });
+
+  // ---------------- Compartment rendering ----------------
+  const grid = document.getElementById('compartmentGrid');
+
+  function timeToLabel(t){
+    // t is "HH:MM" 24h -> "H:MM AM/PM"
+    const [h, m] = t.split(':').map(Number);
+    const period = h >= 12 ? 'PM' : 'AM';
+    let h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return `${h12}:${pad(m)} ${period}`;
+  }
+
+  function renderCompartment(comp){
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = `card-${comp.id}`;
+
+    card.innerHTML = `
+      <div class="card-head">
+        <span class="card-label">${comp.label}</span>
+        <h2 class="card-name">${comp.name}</h2>
+      </div>
+      <div class="times-list" id="times-${comp.id}"></div>
+      <div class="add-time-row">
+        <input type="time" id="input-${comp.id}" aria-label="New scheduled time for ${comp.name}">
+        <button class="btn btn-add" data-action="add" data-id="${comp.id}">+ Add time</button>
+      </div>
+      <button class="btn btn-dispense" data-action="dispense" data-id="${comp.id}">Dispense now</button>
+    `;
+    grid.appendChild(card);
+    renderTimes(comp);
+  }
+
+  function renderTimes(comp){
+    const container = document.getElementById(`times-${comp.id}`);
+    container.innerHTML = '';
+    if (comp.times.length === 0){
+      const note = document.createElement('div');
+      note.className = 'empty-note';
+      note.textContent = 'No scheduled times yet';
+      container.appendChild(note);
+      return;
+    }
+    comp.times
+      .slice()
+      .sort()
+      .forEach(t => {
+        const chip = document.createElement('div');
+        chip.className = 'time-chip';
+        chip.innerHTML = `<span>${timeToLabel(t)}</span>`;
+        const removeBtn = document.createElement('button');
+        removeBtn.setAttribute('aria-label', `Remove ${timeToLabel(t)}`);
+        removeBtn.textContent = '×';
+        removeBtn.addEventListener('click', () => {
+          comp.times = comp.times.filter(x => x !== t);
+          renderTimes(comp);
+          markDirty();
+        });
+        chip.appendChild(removeBtn);
+        container.appendChild(chip);
+      });
+  }
+
+  compartments.forEach(renderCompartment);
+
+  // ---------------- Event delegation ----------------
+  grid.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    const comp = compartments.find(c => c.id === id);
+    if (!comp) return;
+
+    if (btn.dataset.action === 'add'){
+      const input = document.getElementById(`input-${id}`);
+      const val = input.value;
+      if (!val){
+        showToast('Pick a time before adding');
+        return;
+      }
+      if (comp.times.includes(val)){
+        showToast('That time is already scheduled');
+        return;
+      }
+      comp.times.push(val);
+      input.value = '';
+      renderTimes(comp);
+      markDirty();
+    }
+
+    if (btn.dataset.action === 'dispense'){
+      if (btn.dataset.busy === 'true') return;
+      btn.dataset.busy = 'true';
+      const original = btn.textContent;
+      btn.textContent = 'Dispensing…';
+      setTimeout(() => {
+        btn.textContent = 'Dispensed ✓';
+        showToast(`${comp.name} dispensed`);
+        setTimeout(() => {
+          btn.textContent = original;
+          btn.dataset.busy = 'false';
+        }, 1200);
+      }, 900);
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
